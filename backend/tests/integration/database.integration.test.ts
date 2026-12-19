@@ -7,6 +7,7 @@ import {
   checkDatabaseConnection,
 } from "../../src/db/createPool.js";
 import { createApp } from "../../src/app.js";
+import { checkDatabase } from "../../src/db/pool.js";
 
 function getTestDatabaseUrl(): string {
   const url = process.env.TEST_DATABASE_URL;
@@ -75,7 +76,10 @@ describe("PostgreSQL integration", () => {
 
   it("should return 200 when the database is available", async () => {
     const app = createApp({
-      checkDatabase: () => checkDatabaseConnection(testPool),
+      checkDatabase,
+      createWorkflow: async () => {
+        throw new Error("Unexpected workflow creation call");
+      },
     });
 
     const response = await request(app).get("/ready");

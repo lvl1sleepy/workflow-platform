@@ -8,6 +8,9 @@ describe("GET /ready", () => {
 
     const app = createApp({
       checkDatabase,
+      createWorkflow: async () => {
+        throw new Error("Unexpected workflow creation call");
+      },
     });
 
     const response = await request(app).get("/ready");
@@ -30,6 +33,9 @@ describe("GET /ready", () => {
 
     const app = createApp({
       checkDatabase,
+      createWorkflow: async () => {
+        throw new Error("Unexpected workflow creation call");
+      },
     });
 
     const response = await request(app).get("/ready");
@@ -53,6 +59,9 @@ describe("GET /ready", () => {
 
     const app = createApp({
       checkDatabase,
+      createWorkflow: async () => {
+        throw new Error("Unexpected workflow creation call");
+      },
     });
 
     const failedResponse = await request(app).get("/ready");
