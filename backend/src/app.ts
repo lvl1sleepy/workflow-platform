@@ -4,8 +4,14 @@ import {
   createReadinessRouter,
   type DatabaseCheck,
 } from "./api/routes/readinessRoutes.js";
+import { createWorkflowRouter } from "./api/routes/workflowRoutes.js";
+
+import type { CreateWorkflowOperation } from "./services/workflowService.js";
+
 interface AppDependencies {
   checkDatabase: DatabaseCheck;
+
+  createWorkflow: CreateWorkflowOperation;
 }
 
 export function createApp(dependencies: AppDependencies) {
@@ -16,6 +22,8 @@ export function createApp(dependencies: AppDependencies) {
   app.use("/health", healthRoutes);
 
   app.use("/ready", createReadinessRouter(dependencies.checkDatabase));
+
+  app.use("/workflows", createWorkflowRouter(dependencies.createWorkflow));
 
   return app;
 }

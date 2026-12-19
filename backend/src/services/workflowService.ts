@@ -18,6 +18,10 @@ export type CreatedWorkflow = WorkflowRecord & {
   steps: WorkflowStepRecord[];
 };
 
+export type CreateWorkflowOperation = (
+  input: CreateWorkflowInput,
+) => Promise<CreatedWorkflow>;
+
 export async function createWorkflow(
   pool: Pool,
   input: CreateWorkflowInput,
