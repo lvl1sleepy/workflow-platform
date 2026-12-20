@@ -11,6 +11,9 @@ describe("GET /ready", () => {
       createWorkflow: async () => {
         throw new Error("Unexpected workflow creation call");
       },
+      getWorkflowById: async () => {
+        throw new Error("Unexpected workflow retrieval call");
+      },
     });
 
     const response = await request(app).get("/ready");
@@ -35,6 +38,9 @@ describe("GET /ready", () => {
       checkDatabase,
       createWorkflow: async () => {
         throw new Error("Unexpected workflow creation call");
+      },
+      getWorkflowById: async () => {
+        throw new Error("Unexpected workflow retrieval call");
       },
     });
 
@@ -61,6 +67,9 @@ describe("GET /ready", () => {
       checkDatabase,
       createWorkflow: async () => {
         throw new Error("Unexpected workflow creation call");
+      },
+      getWorkflowById: async () => {
+        throw new Error("Unexpected workflow retrieval call");
       },
     });
 

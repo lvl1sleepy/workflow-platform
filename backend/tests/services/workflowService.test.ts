@@ -10,10 +10,21 @@ import type {
 } from "../../src/repositories/types.js";
 
 import { withTransaction } from "../../src/db/withTransaction.js";
-import { insertWorkflow } from "../../src/repositories/workflowRepository.js";
-import { insertWorkflowSteps } from "../../src/repositories/workflowStepRepository.js";
+import {
+  findWorkflowById,
+  insertWorkflow,
+} from "../../src/repositories/workflowRepository.js";
+import {
+  insertWorkflowSteps,
+  listWorkflowSteps,
+} from "../../src/repositories/workflowStepRepository.js";
 
-import { createWorkflow } from "../../src/services/workflowService.js";
+import {
+  createWorkflow,
+  getWorkflowById,
+} from "../../src/services/workflowService.js";
+import type { Queryable } from "../../src/db/queryable.js";
+import { WorkflowNotFoundError } from "../../src/domain/workflowError.js";
 
 vi.mock("../../src/db/withTransaction.js", () => ({
   withTransaction: vi.fn(),
@@ -21,15 +32,19 @@ vi.mock("../../src/db/withTransaction.js", () => ({
 
 vi.mock("../../src/repositories/workflowRepository.js", () => ({
   insertWorkflow: vi.fn(),
+  findWorkflowById: vi.fn(),
 }));
 
 vi.mock("../../src/repositories/workflowStepRepository.js", () => ({
   insertWorkflowSteps: vi.fn(),
+  listWorkflowSteps: vi.fn(),
 }));
 
 const mockWithTransaction = vi.mocked(withTransaction);
 const mockInsertWorkflow = vi.mocked(insertWorkflow);
 const mockInsertWorkflowSteps = vi.mocked(insertWorkflowSteps);
+const mockFindWorkflowById = vi.mocked(findWorkflowById);
+const mockListWorkflowSteps = vi.mocked(listWorkflowSteps);
 
 function createInput(): CreateWorkflowInput {
   return {
@@ -242,5 +257,85 @@ describe("createWorkflow service", () => {
     expect(mockInsertWorkflowSteps).toHaveBeenCalledTimes(1);
 
     expect(mockWithTransaction).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("getWorkflowById service", () => {
+  const db = {} as Queryable;
+
+  beforeEach(() => {
+    vi.resetAllMocks();
+
+    mockFindWorkflowById.mockResolvedValue(createWorkflowRecord());
+
+    mockListWorkflowSteps.mockResolvedValue(createStepRecords());
+  });
+
+  it("should return a workflow with its ordered steps", async () => {
+    const workflow = createWorkflowRecord();
+    const steps = createStepRecords();
+
+    mockFindWorkflowById.mockResolvedValueOnce(workflow);
+
+    mockListWorkflowSteps.mockResolvedValueOnce(steps);
+
+    const result = await getWorkflowById(db, workflow.id);
+
+    expect(result).toEqual({
+      ...workflow,
+      steps,
+    });
+
+    expect(mockFindWorkflowById).toHaveBeenCalledTimes(1);
+
+    expect(mockFindWorkflowById).toHaveBeenCalledWith(db, workflow.id);
+
+    expect(mockListWorkflowSteps).toHaveBeenCalledTimes(1);
+
+    expect(mockListWorkflowSteps).toHaveBeenCalledWith(db, workflow.id);
+
+    expect(mockFindWorkflowById.mock.calls[0]?.[0]).toBe(db);
+
+    expect(mockListWorkflowSteps.mock.calls[0]?.[0]).toBe(db);
+
+    expect(mockWithTransaction).not.toHaveBeenCalled();
+  });
+
+  it("should reject when the workflow does not exist", async () => {
+    mockFindWorkflowById.mockResolvedValueOnce(null);
+
+    const operation = getWorkflowById(db, "999");
+
+    await expect(operation).rejects.toBeInstanceOf(WorkflowNotFoundError);
+
+    await expect(operation).rejects.toMatchObject({
+      code: "WORKFLOW_NOT_FOUND",
+      message: "Workflow not found",
+      workflowId: "999",
+    });
+
+    expect(mockListWorkflowSteps).not.toHaveBeenCalled();
+  });
+
+  it("should propagate workflow retrieval errors", async () => {
+    const error = new Error("Database connection lost");
+
+    mockFindWorkflowById.mockRejectedValueOnce(error);
+
+    await expect(getWorkflowById(db, "42")).rejects.toBe(error);
+
+    expect(mockListWorkflowSteps).not.toHaveBeenCalled();
+  });
+
+  it("should propagate step retrieval errors", async () => {
+    const error = new Error("Failed to retrieve steps");
+
+    mockListWorkflowSteps.mockRejectedValueOnce(error);
+
+    await expect(getWorkflowById(db, "42")).rejects.toBe(error);
+
+    expect(mockFindWorkflowById).toHaveBeenCalledTimes(1);
+
+    expect(mockListWorkflowSteps).toHaveBeenCalledTimes(1);
   });
 });

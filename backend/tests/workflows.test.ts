@@ -7,7 +7,11 @@ import { createApp } from "../src/app.js";
 import type {
   CreatedWorkflow,
   CreateWorkflowOperation,
+  GetWorkflowByIdOperation,
+  WorkflowWithSteps,
 } from "../src/services/workflowService.js";
+
+import { WorkflowNotFoundError } from "../src/domain/workflowError.js";
 
 describe("POST /workflows", () => {
   it("should create a workflow and return 201 with its location", async () => {
@@ -44,6 +48,9 @@ describe("POST /workflows", () => {
     const app = createApp({
       checkDatabase,
       createWorkflow,
+      getWorkflowById: async () => {
+        throw new Error("Unexpected workflow retrieval call");
+      },
     });
 
     const response = await request(app)
@@ -110,6 +117,9 @@ describe("HTTP error handling", () => {
     const app = createApp({
       checkDatabase,
       createWorkflow,
+      getWorkflowById: async () => {
+        throw new Error("Unexpected workflow retrieval call");
+      },
     });
 
     return {
@@ -266,5 +276,157 @@ describe("HTTP error handling", () => {
     });
 
     expect(createWorkflow).not.toHaveBeenCalled();
+  });
+});
+
+describe("GET /workflows/:workflowId", () => {
+  function setup() {
+    const checkDatabase = vi.fn(async () => {});
+
+    const createWorkflow = vi
+      .fn<CreateWorkflowOperation>()
+      .mockRejectedValue(new Error("Unexpected workflow creation call"));
+
+    const getWorkflowById = vi
+      .fn<GetWorkflowByIdOperation>()
+      .mockRejectedValue(new Error("Unexpected workflow retrieval call"));
+
+    const app = createApp({
+      checkDatabase,
+      createWorkflow,
+      getWorkflowById,
+    });
+
+    return {
+      app,
+      checkDatabase,
+      createWorkflow,
+      getWorkflowById,
+    };
+  }
+
+  it("should return a workflow with its steps", async () => {
+    const { app, getWorkflowById, createWorkflow } = setup();
+
+    const workflowId = "9007199254740993";
+
+    const createdAt = new Date("2026-01-01T00:00:00Z");
+
+    const workflow: WorkflowWithSteps = {
+      id: workflowId,
+      name: "Customer Workflow",
+      description: "Process customer information",
+      createdAt,
+      steps: [
+        {
+          id: "101",
+          workflowId,
+          position: 1,
+          name: "Fetch customer",
+          stepType: "HTTP",
+          config: {
+            method: "GET",
+            url: "https://example.com/customers/1",
+          },
+          maxAttempts: 3,
+          createdAt,
+        },
+      ],
+    };
+
+    getWorkflowById.mockResolvedValueOnce(workflow);
+
+    const response = await request(app).get(`/workflows/${workflowId}`);
+
+    expect(response.status).toBe(200);
+
+    expect(response.headers["content-type"]).toMatch(/application\/json/);
+
+    expect(response.body).toEqual({
+      ...workflow,
+      createdAt: createdAt.toISOString(),
+      steps: workflow.steps.map((step) => ({
+        ...step,
+        createdAt: step.createdAt.toISOString(),
+      })),
+    });
+
+    expect(getWorkflowById).toHaveBeenCalledTimes(1);
+
+    expect(getWorkflowById).toHaveBeenCalledWith(workflowId);
+
+    expect(createWorkflow).not.toHaveBeenCalled();
+  });
+
+  it.each(["abc", "0", "9223372036854775808"])(
+    "should reject invalid workflow ID: %s",
+    async (workflowId) => {
+      const { app, getWorkflowById } = setup();
+
+      const response = await request(app).get(`/workflows/${workflowId}`);
+
+      expect(response.status).toBe(400);
+
+      expect(response.body).toEqual({
+        error: {
+          code: "VALIDATION_ERROR",
+          message: "Request validation failed",
+          details: [
+            {
+              field: "workflowId",
+              message: "Must be a positive PostgreSQL BIGINT ID",
+            },
+          ],
+        },
+      });
+
+      expect(getWorkflowById).not.toHaveBeenCalled();
+    },
+  );
+
+  it("should return 404 when the workflow does not exist", async () => {
+    const { app, getWorkflowById } = setup();
+
+    getWorkflowById.mockRejectedValueOnce(new WorkflowNotFoundError("999"));
+
+    const response = await request(app).get("/workflows/999");
+
+    expect(response.status).toBe(404);
+
+    expect(response.body).toEqual({
+      error: {
+        code: "WORKFLOW_NOT_FOUND",
+        message: "Workflow not found",
+      },
+    });
+
+    expect(getWorkflowById).toHaveBeenCalledTimes(1);
+
+    expect(getWorkflowById).toHaveBeenCalledWith("999");
+  });
+
+  it("should return a sanitized 500 when retrieval fails", async () => {
+    const { app, getWorkflowById } = setup();
+
+    const error = new Error("PostgreSQL connection terminated");
+
+    getWorkflowById.mockRejectedValueOnce(error);
+
+    const response = await request(app).get("/workflows/42");
+
+    expect(response.status).toBe(500);
+
+    expect(response.body).toEqual({
+      error: {
+        code: "INTERNAL_ERROR",
+        message: "An unexpected error occurred",
+      },
+    });
+
+    expect(response.text).not.toContain(error.message);
+
+    expect(getWorkflowById).toHaveBeenCalledTimes(1);
+
+    expect(getWorkflowById).toHaveBeenCalledWith("42");
   });
 });

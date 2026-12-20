@@ -12,6 +12,9 @@ describe("GET /health", () => {
       createWorkflow: async () => {
         throw new Error("Unexpected workflow creation call");
       },
+      getWorkflowById: async () => {
+        throw new Error("Unexpected workflow retrieval call");
+      },
     });
 
     const response = await request(app).get("/health");
@@ -36,6 +39,9 @@ describe("GET /health", () => {
       checkDatabase,
       createWorkflow: async () => {
         throw new Error("Unexpected workflow creation call");
+      },
+      getWorkflowById: async () => {
+        throw new Error("Unexpected workflow retrieval call");
       },
     });
 

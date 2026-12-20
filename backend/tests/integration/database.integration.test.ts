@@ -80,6 +80,9 @@ describe("PostgreSQL integration", () => {
       createWorkflow: async () => {
         throw new Error("Unexpected workflow creation call");
       },
+      getWorkflowById: async () => {
+        throw new Error("Unexpected workflow retrieval call");
+      },
     });
 
     const response = await request(app).get("/ready");

@@ -1,11 +1,12 @@
 import { createApp } from "./app.js";
 import { PORT } from "./config/env.js";
 import { pool, checkDatabase } from "./db/pool.js";
-import { createWorkflow } from "./services/workflowService.js";
+import { createWorkflow, getWorkflowById } from "./services/workflowService.js";
 
 const app = createApp({
   checkDatabase,
   createWorkflow: (input) => createWorkflow(pool, input),
+  getWorkflowById: (workflowId) => getWorkflowById(pool, workflowId),
 });
 
 const server = app.listen(PORT, "0.0.0.0", () => {
