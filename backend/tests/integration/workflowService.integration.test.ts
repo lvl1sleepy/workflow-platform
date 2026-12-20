@@ -14,7 +14,6 @@ import { Client, type Pool } from "pg";
 import { randomUUID } from "node:crypto";
 
 import { createDatabasePool } from "../../src/db/createPool.js";
-import { createWorkflow } from "../../src/services/workflowService.js";
 
 import type { CreateWorkflowInput } from "../../src/domain/workflow.js";
 
@@ -22,6 +21,15 @@ import type {
   WorkflowRecord,
   WorkflowStepRecord,
 } from "../../src/repositories/types.js";
+
+import request from "supertest";
+
+import { createApp } from "../../src/app.js";
+
+import {
+  createWorkflow,
+  getWorkflowById,
+} from "../../src/services/workflowService.js";
 
 function getTestDatabaseUrl(): string {
   const url = process.env.TEST_DATABASE_URL;
@@ -273,5 +281,57 @@ describe("Workflow service integration", () => {
     );
 
     expect(persistedWorkflow.rows).toHaveLength(0);
+  }, 15_000);
+
+  it("should create a workflow and retrieve it through its Location header", async () => {
+    const { pool } = getTestResources();
+
+    const app = createApp({
+      checkDatabase: async () => {
+        await pool.query("SELECT 1");
+      },
+      createWorkflow: (input) => createWorkflow(pool, input),
+      getWorkflowById: (workflowId) => getWorkflowById(pool, workflowId),
+    });
+
+    const input = createInput(workflowName);
+
+    // 1. Create the workflow through HTTP.
+    const createResponse = await request(app).post("/workflows").send(input);
+
+    expect(createResponse.status).toBe(201);
+
+    expect(createResponse.body.id).toMatch(/^[1-9]\d*$/);
+
+    expect(createResponse.body).toMatchObject({
+      name: input.name,
+      description: input.description,
+    });
+
+    expect(createResponse.body.steps).toHaveLength(input.steps.length);
+
+    // 2. Obtain the advertised resource location.
+    const location: unknown = createResponse.headers.location;
+
+    expect(location).toBe(`/workflows/${createResponse.body.id}`);
+
+    if (typeof location !== "string") {
+      throw new Error("Missing or invalid Location header");
+    }
+
+    // 3. Retrieve the resource through the advertised URL.
+    const retrieveResponse = await request(app).get(location);
+
+    expect(retrieveResponse.status).toBe(200);
+
+    // 4. Verify the retrieved definition.
+    expect(retrieveResponse.body).toEqual(createResponse.body);
+
+    // 5. Verify execution order.
+    expect(
+      retrieveResponse.body.steps.map(
+        (step: { position: number }) => step.position,
+      ),
+    ).toEqual([1, 2, 3]);
   }, 15_000);
 });

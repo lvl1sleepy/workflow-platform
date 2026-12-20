@@ -2,6 +2,8 @@ import type { ErrorRequestHandler } from "express";
 
 import { ValidationError } from "../validation/validationError.js";
 
+import { WorkflowNotFoundError } from "../../domain/workflowError.js";
+
 export const errorHandler: ErrorRequestHandler = (
   error: unknown,
   req,
@@ -19,6 +21,17 @@ export const errorHandler: ErrorRequestHandler = (
         code: error.code,
         message: error.message,
         details: error.details,
+      },
+    });
+
+    return;
+  }
+
+  if (error instanceof WorkflowNotFoundError) {
+    res.status(404).json({
+      error: {
+        code: error.code,
+        message: error.message,
       },
     });
 

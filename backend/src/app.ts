@@ -6,14 +6,17 @@ import {
 } from "./api/routes/readinessRoutes.js";
 import { createWorkflowRouter } from "./api/routes/workflowRoutes.js";
 
-import type { CreateWorkflowOperation } from "./services/workflowService.js";
+import type {
+  CreateWorkflowOperation,
+  GetWorkflowByIdOperation,
+} from "./services/workflowService.js";
 import { errorHandler } from "./api/middleware/errorHandler.js";
 import { notFoundHandler } from "./api/middleware/notFoundHandler.js";
 
 interface AppDependencies {
   checkDatabase: DatabaseCheck;
-
   createWorkflow: CreateWorkflowOperation;
+  getWorkflowById: GetWorkflowByIdOperation;
 }
 
 export function createApp(dependencies: AppDependencies) {
@@ -25,7 +28,13 @@ export function createApp(dependencies: AppDependencies) {
 
   app.use("/ready", createReadinessRouter(dependencies.checkDatabase));
 
-  app.use("/workflows", createWorkflowRouter(dependencies.createWorkflow));
+  app.use(
+    "/workflows",
+    createWorkflowRouter({
+      createWorkflow: dependencies.createWorkflow,
+      getWorkflowById: dependencies.getWorkflowById,
+    }),
+  );
 
   app.use(notFoundHandler);
 

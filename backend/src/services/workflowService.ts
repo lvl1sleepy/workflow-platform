@@ -10,17 +10,31 @@ import type {
 
 import { withTransaction } from "../db/withTransaction.js";
 
-import { insertWorkflow } from "../repositories/workflowRepository.js";
+import {
+  findWorkflowById,
+  insertWorkflow,
+} from "../repositories/workflowRepository.js";
 
-import { insertWorkflowSteps } from "../repositories/workflowStepRepository.js";
+import {
+  insertWorkflowSteps,
+  listWorkflowSteps,
+} from "../repositories/workflowStepRepository.js";
+import type { Queryable } from "../db/queryable.js";
+import { WorkflowNotFoundError } from "../domain/workflowError.js";
 
-export type CreatedWorkflow = WorkflowRecord & {
+export type WorkflowWithSteps = WorkflowRecord & {
   steps: WorkflowStepRecord[];
 };
+
+export type CreatedWorkflow = WorkflowWithSteps;
 
 export type CreateWorkflowOperation = (
   input: CreateWorkflowInput,
 ) => Promise<CreatedWorkflow>;
+
+export type GetWorkflowByIdOperation = (
+  workflowId: string,
+) => Promise<WorkflowWithSteps>;
 
 export async function createWorkflow(
   pool: Pool,
@@ -45,4 +59,22 @@ export async function createWorkflow(
       steps: workflowSteps,
     };
   });
+}
+
+export async function getWorkflowById(
+  db: Queryable,
+  workflowId: string,
+): Promise<WorkflowWithSteps> {
+  const workflow = await findWorkflowById(db, workflowId);
+
+  if (!workflow) {
+    throw new WorkflowNotFoundError(workflowId);
+  }
+
+  const steps = await listWorkflowSteps(db, workflow.id);
+
+  return {
+    ...workflow,
+    steps,
+  };
 }

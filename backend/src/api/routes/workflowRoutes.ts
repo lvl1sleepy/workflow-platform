@@ -1,15 +1,31 @@
 import { Router } from "express";
 
-import type { CreateWorkflowOperation } from "../../services/workflowService.js";
+import type {
+  CreateWorkflowOperation,
+  GetWorkflowByIdOperation,
+} from "../../services/workflowService.js";
 
-import { createWorkflowController } from "../controllers/workflowController.js";
+import {
+  createGetWorkflowController,
+  createWorkflowController,
+} from "../controllers/workflowController.js";
+
+interface WorkflowRouteDependencies {
+  createWorkflow: CreateWorkflowOperation;
+  getWorkflowById: GetWorkflowByIdOperation;
+}
 
 export function createWorkflowRouter(
-  createWorkflow: CreateWorkflowOperation,
+  dependencies: WorkflowRouteDependencies,
 ): Router {
   const router = Router();
 
-  router.post("/", createWorkflowController(createWorkflow));
+  router.post("/", createWorkflowController(dependencies.createWorkflow));
+
+  router.get(
+    "/:workflowId",
+    createGetWorkflowController(dependencies.getWorkflowById),
+  );
 
   return router;
 }
