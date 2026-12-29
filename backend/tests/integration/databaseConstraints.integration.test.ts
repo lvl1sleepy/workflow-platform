@@ -190,7 +190,7 @@ describe("Database constraints", () => {
 
     const versions = result.rows.map((row) => row.version);
 
-    expect(versions).toEqual(expect.arrayContaining([1, 2, 3, 4, 5]));
+    expect(versions).toEqual(expect.arrayContaining([1, 2, 3, 4, 5, 6]));
   });
 
   it("allows inserting a valid workflow", async () => {

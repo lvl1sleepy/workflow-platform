@@ -4,6 +4,7 @@ import type {
 } from "../domain/workflow.js";
 import type { JsonObject, WorkflowRunStatus } from "../domain/workflowRun.js";
 
+import type { ExecutionEventTarget } from "../domain/executionEvent.js";
 export interface WorkflowRecord {
   id: string;
   name: string;
@@ -50,3 +51,13 @@ export interface NewWorkflowRun {
   idempotencyKey: string | null;
   requestFingerprint: string;
 }
+
+export type NewExecutionEvent = ExecutionEventTarget & {
+  workflowRunId: string;
+  metadata: JsonObject;
+};
+
+export type ExecutionEventRecord = NewExecutionEvent & {
+  eventId: string;
+  eventTime: Date;
+};
